@@ -1,0 +1,723 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Rezepte</title>
+<meta name="theme-color" content="#f3f6f4" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#141a17" media="(prefers-color-scheme: dark)">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-180.png">
+<style>
+:root{
+  color-scheme:light dark;
+  --bg:#f3f6f4; --flaeche:#fff; --text:#1b2621; --leise:#56645d; --linie:#d5ddd8;
+  --akzent:#1c6a49; --auf-akzent:#fff; --akzent-hell:#e0eee6; --fehler:#a5301f; --stern:#a86200;
+}
+@media (prefers-color-scheme:dark){:root{
+  --bg:#141a17; --flaeche:#1d2521; --text:#e8eeea; --leise:#a0aea6; --linie:#34403a;
+  --akzent:#7ccba2; --auf-akzent:#10241a; --akzent-hell:#24382e; --fehler:#ff9c8a; --stern:#f2b84b;
+}}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{margin:0;background:var(--bg);color:var(--text);font:1.0625rem/1.5 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+main{max-width:1080px;margin:0 auto;padding:20px 16px 64px}
+h1,h2,h3{line-height:1.2;margin:0;overflow-wrap:anywhere}
+button,input{font:inherit;color:inherit}
+button{min-height:44px;padding:8px 16px;border:1px solid var(--linie);border-radius:8px;background:var(--flaeche);cursor:pointer}
+button:hover{border-color:var(--akzent)}
+button.haupt{background:var(--akzent);border-color:var(--akzent);color:var(--auf-akzent);font-weight:600}
+button.text{border-color:transparent;background:none;color:var(--akzent);padding-inline:8px}
+:focus-visible{outline:3px solid var(--akzent);outline-offset:2px}
+.kopf{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
+.kopf h1{font-size:1.75rem;margin-right:auto}
+#suche{width:100%;min-height:48px;padding:8px 14px;border:1px solid var(--linie);border-radius:8px;background:var(--flaeche)}
+.chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 20px}
+.chips button{padding:6px 14px}
+.chips button[aria-pressed=true]{background:var(--akzent);border-color:var(--akzent);color:var(--auf-akzent)}
+.chips button:disabled{opacity:.5;cursor:default;border-color:var(--linie)}
+.reiter{display:flex;gap:4px;margin-bottom:16px;border-bottom:1px solid var(--linie)}
+.reiter a{display:flex;align-items:center;min-height:44px;padding:0 14px;color:var(--leise);text-decoration:none;border-bottom:3px solid transparent;margin-bottom:-1px}
+.reiter a[aria-current]{color:var(--text);font-weight:600;border-color:var(--akzent)}
+.stern{padding:0;width:44px;font-size:1.5rem;line-height:1;color:var(--leise)}
+.stern[aria-pressed=true]{color:var(--stern)}
+.liste li{position:relative}
+.liste .stern{position:absolute;top:6px;right:6px;border-color:transparent;background:none}
+.anzahl,.leise{color:var(--leise)}
+.liste{list-style:none;margin:8px 0 0;padding:0;display:grid;gap:12px;grid-template-columns:repeat(auto-fill,minmax(min(100%,280px),1fr))}
+.liste a{display:block;height:100%;padding:16px;background:var(--flaeche);border:1px solid var(--linie);border-radius:10px;color:inherit;text-decoration:none}
+.liste a:hover{border-color:var(--akzent)}
+.liste h2{font-size:1.125rem;margin-bottom:4px;padding-right:36px}
+.liste p{margin:0;font-size:.9375rem;color:var(--leise)}
+.leer{padding:40px 0;max-width:34rem}
+.leer h2{font-size:1.375rem}
+.knoepfe{display:flex;flex-wrap:wrap;gap:8px;margin-top:16px}
+.rezept h1{font-size:clamp(1.75rem,5vw,2.375rem);margin:12px 0 6px}
+.spalten{display:grid;gap:28px;margin-top:24px}
+.zutaten{background:var(--flaeche);border:1px solid var(--linie);border-radius:10px;padding:16px;align-self:start}
+@media(min-width:760px){.spalten{grid-template-columns:minmax(280px,2fr) 3fr;gap:36px}}
+.spalten h2{font-size:1.25rem}
+.zutaten h3{font-size:1rem;margin:18px 0 2px}
+.portionen{display:flex;align-items:center;gap:8px;margin:12px 0 4px}
+.portionen button{width:44px;padding:0;font-size:1.25rem}
+.portionen output{min-width:7.5rem;text-align:center;font-variant-numeric:tabular-nums}
+.zutaten ul{list-style:none;margin:0;padding:0}
+.zutaten label{display:grid;grid-template-columns:24px 1fr;gap:12px;align-items:start;padding:10px 0;border-bottom:1px solid var(--linie);cursor:pointer}
+.zutaten li:last-child label{border-bottom:0}
+.zutaten input{width:22px;height:22px;margin:2px 0 0;accent-color:var(--akzent)}
+.zutaten input:checked+span{text-decoration:line-through;color:var(--leise)}
+.menge{font-weight:650;font-variant-numeric:tabular-nums}
+ol.schritte{margin:12px 0 0;padding:0;list-style:none;counter-reset:s;max-width:65ch}
+ol.schritte li{counter-increment:s;display:grid;grid-template-columns:2rem 1fr;padding:0 0 18px;font-size:1.125rem}
+ol.schritte li::before{content:counter(s);font-weight:700;color:var(--akzent)}
+.notiz{margin-top:12px;padding:14px 16px;border-radius:8px;background:var(--akzent-hell);white-space:pre-line}
+.notiz p{margin:4px 0 0}
+details{margin-top:20px}
+summary{cursor:pointer;min-height:44px;padding:10px 0;color:var(--akzent)}
+details img{display:block;max-width:100%;border-radius:8px}
+dialog{width:min(92vw,520px);max-height:85vh;overflow:auto;border:1px solid var(--linie);border-radius:12px;background:var(--flaeche);color:var(--text);padding:20px}
+dialog::backdrop{background:rgb(0 0 0/.5)}
+dialog h2{font-size:1.25rem}
+dialog ul{padding-left:20px}
+.fehler{color:var(--fehler)}
+.leiste{display:flex;flex-wrap:wrap;gap:8px;justify-content:space-between}
+#editor{max-width:760px;margin:0 auto}
+#editor h1{font-size:1.75rem;margin-bottom:8px}
+#editor h2{font-size:1.125rem;margin:28px 0 8px}
+#editor input:not([type=file]),textarea{width:100%;min-height:44px;padding:8px 12px;font:inherit;color:inherit;border:1px solid var(--linie);border-radius:8px;background:var(--flaeche)}
+textarea{resize:vertical;line-height:1.5}
+.feld{display:block;margin-top:14px}
+.feld>span{display:block;margin-bottom:4px;font-weight:600}
+.zwei{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+#editor .chips{margin:0 0 12px}
+.zeile{display:grid;gap:6px;grid-template-columns:5rem 5.5rem 1fr 44px 44px;margin-bottom:8px}
+.zeile.abschnitt{grid-template-columns:1fr 44px 44px;margin-top:20px}
+.zeile.abschnitt input{font-weight:650}
+.zeile button{padding:0}
+@media(max-width:600px){
+  .zeile:not(.abschnitt){grid-template-columns:1fr 1fr 44px 44px;padding-bottom:10px;border-bottom:1px solid var(--linie)}
+  .zeile .name{grid-column:1/-1;grid-row:2}
+}
+#editor [aria-invalid=true]{border-color:var(--fehler)!important}
+#editor img{display:block;max-width:220px;max-height:220px;border-radius:8px;margin-bottom:8px}
+.fuss{position:sticky;bottom:0;display:flex;flex-wrap:wrap;gap:8px;margin-top:28px;padding:12px 0;background:var(--bg);border-top:1px solid var(--linie)}
+.fuss .fehler{flex-basis:100%;margin:0}
+.fuss .fehler:empty{display:none}
+.fuss .weg{margin-left:auto;color:var(--fehler)}
+</style>
+</head>
+<body>
+<main>
+  <section id="uebersicht">
+    <div class="kopf">
+      <h1>Rezepte</h1>
+      <button id="b-neu" class="haupt">Neues Rezept</button>
+      <button id="b-import">Importieren</button>
+      <button id="b-export">Sichern</button>
+    </div>
+    <div id="werkzeug">
+      <nav class="reiter" aria-label="Ansicht">
+        <a href="#" id="r-alle">Alle Rezepte</a>
+        <a href="#favoriten" id="r-fav">Favoriten</a>
+      </nav>
+      <input id="suche" type="search" placeholder="Titel oder Zutat suchen" aria-label="Titel oder Zutat suchen">
+      <div class="chips" id="chips" role="group" aria-label="Nach Kategorie filtern"></div>
+      <div class="anzahl" id="anzahl" aria-live="polite"></div>
+    </div>
+    <ul class="liste" id="liste"></ul>
+    <div class="leer" id="leer" hidden></div>
+  </section>
+  <article id="rezept" class="rezept" hidden></article>
+  <form id="editor" novalidate hidden></form>
+</main>
+<input type="file" id="datei" multiple accept=".json,application/json,image/*" hidden>
+<dialog id="dialog"></dialog>
+
+<script type="application/json" id="beispiele">
+[
+  {"titel":"Pfannkuchen","kategorien":["Vegetarisch","Nachtisch"],"portionen":4,"zeit_minuten":30,
+   "zutaten":[{"menge":250,"einheit":"g","name":"Mehl"},{"menge":500,"einheit":"ml","name":"Milch"},{"menge":3,"einheit":null,"name":"Eier"},{"menge":1,"einheit":"Prise","name":"Salz"},{"menge":null,"einheit":null,"name":"Butter zum Ausbacken"}],
+   "schritte":["Mehl, Milch, Eier und Salz glatt rühren.","Den Teig 10 Minuten quellen lassen.","In heißer Butter portionsweise von beiden Seiten goldgelb backen."],
+   "notizen":"Beispielrezept","foto":null},
+  {"titel":"Linsensuppe","kategorien":["Vegetarisch"],"portionen":4,"zeit_minuten":45,
+   "zutaten":[{"menge":250,"einheit":"g","name":"braune Linsen"},{"menge":2,"menge_bis":3,"einheit":null,"name":"Möhren"},{"menge":1,"einheit":null,"name":"Zwiebel"},{"menge":1.2,"einheit":"l","name":"Gemüsebrühe"},{"menge":2,"einheit":"EL","name":"Öl"},{"menge":1,"einheit":"EL","name":"Essig"}],
+   "schritte":["Zwiebel und Möhren klein schneiden und im Öl andünsten.","Linsen und Brühe zugeben und etwa 35 Minuten köcheln, bis die Linsen weich sind.","Mit Essig, Salz und Pfeffer abschmecken."],
+   "notizen":"Beispielrezept","foto":null},
+  {"titel":"Apfelstreuselkuchen","kategorien":["Kuchen"],"portionen":12,"zeit_minuten":80,
+   "zutaten":[{"gruppe":"Boden","menge":200,"einheit":"g","name":"Mehl"},{"gruppe":"Boden","menge":100,"einheit":"g","name":"Butter"},{"gruppe":"Boden","menge":70,"einheit":"g","name":"Zucker"},{"gruppe":"Boden","menge":1,"einheit":null,"name":"Ei"},{"gruppe":"Belag","menge":1,"einheit":"kg","name":"Äpfel"},{"gruppe":"Streusel","menge":150,"einheit":"g","name":"Mehl"},{"gruppe":"Streusel","menge":100,"einheit":"g","name":"Butter"},{"gruppe":"Streusel","menge":80,"einheit":"g","name":"Zucker"},{"gruppe":"Streusel","menge":0.5,"einheit":"TL","name":"Zimt"}],
+   "schritte":["Die Zutaten für den Boden verkneten und eine gefettete Springform damit auslegen.","Äpfel schälen, in Spalten schneiden und auf dem Boden verteilen.","Die Zutaten für die Streusel verkneten und über die Äpfel krümeln.","Bei 180 °C Ober-/Unterhitze etwa 50 Minuten backen."],
+   "notizen":"Beispielrezept","foto":null}
+]
+</script>
+
+<script>
+"use strict";
+const $ = id => document.getElementById(id);
+// Baut DOM-Elemente; Texte landen nie als HTML in der Seite.
+function el(tag, attr = {}, ...kinder) {
+  const e = document.createElement(tag);
+  for (const [k, v] of Object.entries(attr)) {
+    if (k.startsWith("on")) e.addEventListener(k.slice(2), v);
+    else if (v === true) e.setAttribute(k, "");
+    else if (v !== false && v != null) e.setAttribute(k, v);
+  }
+  e.append(...kinder.filter(k => k != null && k !== false));
+  return e;
+}
+
+/* ---------- Datenbank (IndexedDB) ---------- */
+let db;
+const dbOeffnen = () => new Promise((ok, fehler) => {
+  const r = indexedDB.open("rezepte", 1);
+  r.onupgradeneeded = () => r.result.createObjectStore("rezepte", { keyPath: "id" });
+  r.onsuccess = () => ok(r.result);
+  r.onerror = () => fehler(r.error);
+});
+const dbAlle = () => new Promise((ok, fehler) => {
+  const r = db.transaction("rezepte").objectStore("rezepte").getAll();
+  r.onsuccess = () => ok(r.result);
+  r.onerror = () => fehler(r.error);
+});
+// Eine Transaktion: Schlägt etwas fehl, bleibt der alte Stand erhalten.
+const dbSpeichern = (liste, ersetzen) => new Promise((ok, fehler) => {
+  const t = db.transaction("rezepte", "readwrite"), s = t.objectStore("rezepte");
+  if (ersetzen) s.clear();
+  liste.forEach(r => s.put(r));
+  t.oncomplete = () => ok();
+  t.onerror = t.onabort = () => fehler(t.error);
+});
+
+const dbLoeschen = id => new Promise((ok, fehler) => {
+  const t = db.transaction("rezepte", "readwrite");
+  t.objectStore("rezepte").delete(id);
+  t.oncomplete = () => ok();
+  t.onerror = t.onabort = () => fehler(t.error);
+});
+const zufallsId = () => "r-" + Array.from(crypto.getRandomValues(new Uint8Array(9)), b => b.toString(16).padStart(2, "0")).join("");
+
+/* ---------- Haken und Portionen je Rezept ---------- */
+const stand = {
+  lesen(id) { try { return JSON.parse(localStorage.getItem("stand:" + id)) || {}; } catch { return {}; } },
+  schreiben(id, w) { try { localStorage.setItem("stand:" + id, JSON.stringify(w)); } catch {} },
+  loeschen(id) { try { localStorage.removeItem("stand:" + id); } catch {} }
+};
+
+/* ---------- Kategorien: Liste hier ändern ---------- */
+const KATEGORIEN = ["Fleisch", "Vegetarisch", "Fisch", "Spargel", "Salate", "Plätzchen", "Kuchen", "Nachtisch", "Soßen/Dips", "Sonstiges"];
+const ANDERE_NAMEN = { salat: "Salate", dessert: "Nachtisch", sussspeise: "Nachtisch", sossen: "Soßen/Dips", sosse: "Soßen/Dips", dips: "Soßen/Dips", dip: "Soßen/Dips" };
+// Unbekannte Kategorien fallen weg. Bleibt keine übrig, gilt "Sonstiges".
+function kategorienZuordnen(namen) {
+  const gefunden = new Set(), unbekannt = [];
+  for (const n of namen) {
+    const k = KATEGORIEN.find(x => norm(x) === norm(n)) || ANDERE_NAMEN[norm(n)];
+    k ? gefunden.add(k) : unbekannt.push(n);
+  }
+  if (!gefunden.size) gefunden.add("Sonstiges");
+  return { kategorien: KATEGORIEN.filter(k => gefunden.has(k)), unbekannt };
+}
+
+/* ---------- Favoriten ---------- */
+let nurFavoriten = false;
+const listenHash = () => nurFavoriten ? "#favoriten" : "";
+function sternKnopf(rezept, danach) {
+  const b = el("button", { class: "stern", "aria-label": "Favorit: " + rezept.titel, async onclick() {
+    const vorher = [rezept.favorit, rezept.favorit_geaendert];
+    // Eigener Zeitstempel: Ein Stern soll beim Übertragen keine neuere Rezeptänderung verdrängen.
+    rezept.favorit = !rezept.favorit; rezept.favorit_geaendert = Date.now(); zeigen();
+    try { await dbSpeichern([rezept], false); if (danach) danach(); }
+    catch { [rezept.favorit, rezept.favorit_geaendert] = vorher; zeigen(); meldung("Nicht gespeichert", "Der Favorit konnte nicht gespeichert werden."); }
+  } });
+  const zeigen = () => { b.textContent = rezept.favorit ? "★" : "☆"; b.setAttribute("aria-pressed", String(!!rezept.favorit)); };
+  zeigen();
+  return b;
+}
+
+/* ---------- Übersicht ---------- */
+let rezepte = [], scrollPos = 0;
+const aktiv = new Set();
+const norm = s => s.toLocaleLowerCase("de").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/ß/g, "ss");
+
+function zeit(min) {
+  if (min < 60) return min + " Min.";
+  const h = Math.floor(min / 60), m = min % 60;
+  return h + " Std." + (m ? " " + m + " Min." : "");
+}
+
+function uebersicht() {
+  const zaehler = new Map(KATEGORIEN.map(k => [k, 0]));
+  rezepte.filter(r => !nurFavoriten || r.favorit).forEach(r => r.kategorien.forEach(k => zaehler.set(k, zaehler.get(k) + 1)));
+  $("chips").replaceChildren(...KATEGORIEN.map(k => {
+    const b = el("button", { "aria-pressed": String(aktiv.has(k)), disabled: !zaehler.get(k) && !aktiv.has(k), onclick() {
+      aktiv.has(k) ? aktiv.delete(k) : aktiv.add(k);
+      b.setAttribute("aria-pressed", String(aktiv.has(k)));
+      trefferZeigen();
+    } }, k + " " + zaehler.get(k));
+    return b;
+  }));
+  $(nurFavoriten ? "r-alle" : "r-fav").removeAttribute("aria-current");
+  $(nurFavoriten ? "r-fav" : "r-alle").setAttribute("aria-current", "page");
+  $("werkzeug").hidden = $("b-export").hidden = !rezepte.length;
+  trefferZeigen();
+}
+
+function trefferZeigen() {
+  const worte = norm($("suche").value).split(/\s+/).filter(Boolean);
+  const treffer = rezepte.filter(r => {
+    if (nurFavoriten && !r.favorit) return false;
+    const text = norm(r.titel + " " + r.zutaten.map(z => z.name).join(" "));
+    return worte.every(w => text.includes(w)) && [...aktiv].every(k => r.kategorien.includes(k));
+  });
+  $("anzahl").textContent = treffer.length + (treffer.length === 1 ? " Rezept" : " Rezepte");
+  $("liste").replaceChildren(...treffer.map(r => el("li", {}, el("a", { href: "#/" + encodeURIComponent(r.id) },
+    el("h2", {}, r.titel),
+    el("p", {}, [r.zeit_minuten && zeit(r.zeit_minuten), ...r.kategorien].filter(Boolean).join(" · "))),
+    sternKnopf(r, nurFavoriten && uebersicht))));
+  const leer = $("leer");
+  leer.hidden = treffer.length > 0;
+  if (!rezepte.length) leer.replaceChildren(
+    el("h2", {}, "Noch keine Rezepte"),
+    el("p", {}, "Importiere deine Rezeptdatei (.json). Fotos kannst du im selben Schritt mit auswählen."),
+    el("div", { class: "knoepfe" },
+      el("button", { class: "haupt", onclick: () => $("datei").click() }, "Rezepte importieren"),
+      el("button", { onclick: () => { location.hash = "#neu"; } }, "Neues Rezept"),
+      el("button", { onclick: beispieleLaden }, "Beispiele laden")));
+  else if (nurFavoriten && !rezepte.some(r => r.favorit)) leer.replaceChildren(
+    el("h2", {}, "Noch keine Favoriten"),
+    el("p", {}, "Tippe bei einem Rezept auf den Stern, dann erscheint es hier."));
+  else if (!treffer.length) leer.replaceChildren(
+    el("h2", {}, "Kein Rezept passt dazu"),
+    el("div", { class: "knoepfe" }, el("button", { onclick() { $("suche").value = ""; aktiv.clear(); uebersicht(); } }, "Suche und Filter löschen")));
+}
+
+/* ---------- Rezeptansicht ---------- */
+function zahl(n, einheit) {
+  const genau = ["g", "kg", "ml", "l", "cl", "dl"].includes((einheit || "").toLowerCase());
+  const ganz = Math.floor(n + 1e-9), rest = n - ganz;
+  const bruch = [[.25, "¼"], [1 / 3, "⅓"], [.5, "½"], [2 / 3, "⅔"], [.75, "¾"]].find(b => Math.abs(rest - b[0]) < .01);
+  if (!genau && bruch && n < 10) return (ganz || "") + bruch[1];
+  return n.toLocaleString("de-DE", { maximumFractionDigits: n >= 100 ? 0 : n >= 10 ? 1 : 2 });
+}
+function mengeText(z, faktor) {
+  if (z.menge == null) return z.einheit || "";
+  let t = zahl(z.menge * faktor, z.einheit);
+  if (z.menge_bis != null) t += "–" + zahl(z.menge_bis * faktor, z.einheit);
+  return z.einheit ? t + " " + z.einheit : t;
+}
+
+let fotoUrl;
+function rezeptZeigen(r) {
+  if (fotoUrl) { URL.revokeObjectURL(fotoUrl); fotoUrl = null; }
+  const s = stand.lesen(r.id), haken = new Set(s.haken || []);
+  let portionen = s.portionen || r.portionen;
+  const merken = () => stand.schreiben(r.id, { haken: [...haken], portionen });
+
+  const mengen = [], boxen = [], bloecke = [];
+  let gruppe, ul;
+  r.zutaten.forEach((z, i) => {
+    if (!ul || z.gruppe !== gruppe) {
+      gruppe = z.gruppe; ul = el("ul");
+      if (gruppe) bloecke.push(el("h3", {}, gruppe));
+      bloecke.push(ul);
+    }
+    const m = el("span", { class: "menge" }), box = el("input", { type: "checkbox", onchange() {
+      box.checked ? haken.add(i) : haken.delete(i); merken(); knopfReset.hidden = !haken.size;
+    } });
+    box.checked = haken.has(i);
+    mengen.push(m); boxen.push(box);
+    ul.append(el("li", {}, el("label", {}, box, el("span", {}, m, z.name))));
+  });
+  const knopfReset = el("button", { class: "text", onclick() {
+    haken.clear(); boxen.forEach(b => b.checked = false); merken(); knopfReset.hidden = true;
+  } }, "Haken entfernen");
+  knopfReset.hidden = !haken.size;
+
+  const ausgabe = el("output"), minus = el("button", { "aria-label": "Weniger Portionen", onclick: () => aendern(-1) }, "−");
+  function mengenSetzen() {
+    const f = r.portionen ? portionen / r.portionen : 1;
+    r.zutaten.forEach((z, i) => { const t = mengeText(z, f); mengen[i].textContent = t ? t + " " : ""; });
+    ausgabe.textContent = zahl(portionen || 0) + (portionen === 1 ? " Portion" : " Portionen");
+    minus.disabled = portionen <= 1;
+  }
+  function aendern(d) { portionen = Math.max(1, portionen + d); mengenSetzen(); merken(); }
+  mengenSetzen();
+
+  if (r.fotoBlob) fotoUrl = URL.createObjectURL(r.fotoBlob);
+  $("rezept").replaceChildren(
+    el("div", { class: "leiste" },
+      el("button", { class: "text", onclick: () => { location.hash = listenHash(); } }, nurFavoriten ? "‹ Favoriten" : "‹ Alle Rezepte"),
+      el("div", { class: "leiste" }, sternKnopf(r),
+        el("button", { onclick: () => { location.hash = "#bearbeiten/" + encodeURIComponent(r.id); } }, "Bearbeiten"))),
+    el("h1", { tabindex: "-1" }, r.titel),
+    el("div", { class: "leise" }, [r.zeit_minuten && zeit(r.zeit_minuten), ...r.kategorien].filter(Boolean).join(" · ")),
+    el("div", { class: "spalten" },
+      el("section", { class: "zutaten" }, el("h2", {}, "Zutaten"),
+        r.portionen && el("div", { class: "portionen" }, minus, ausgabe, el("button", { "aria-label": "Mehr Portionen", onclick: () => aendern(1) }, "+")),
+        ...bloecke, knopfReset),
+      el("section", {}, el("h2", {}, "Zubereitung"),
+        el("ol", { class: "schritte" }, ...r.schritte.map(t => el("li", {}, el("span", {}, t)))),
+        r.notizen && el("div", { class: "notiz" }, el("strong", {}, "Notizen"), el("p", {}, r.notizen)),
+        fotoUrl && el("details", {}, el("summary", {}, "Originalfoto anzeigen"), el("img", { src: fotoUrl, alt: "Originalfoto: " + r.titel })))));
+}
+
+function route() {
+  // Bei ungespeicherten Änderungen erst nachfragen.
+  if (editor && editor.geaendert && location.hash !== editor.hash) {
+    const ziel = location.hash;
+    history.pushState(null, "", editor.hash);
+    return dialog("Änderungen verwerfen?", [el("p", {}, "Deine Änderungen an diesem Rezept sind noch nicht gespeichert.")],
+      [["Weiter bearbeiten", null, true], ["Verwerfen", () => { editor = null; location.hash = ziel; }]]);
+  }
+  let id = "";
+  try { id = decodeURIComponent(location.hash.replace(/^#(bearbeiten)?\/?/, "")); } catch {}
+  const favSeite = location.hash === "#favoriten";
+  const r = favSeite ? undefined : rezepte.find(x => x.id === id), vonListe = !$("uebersicht").hidden;
+  const bearbeiten = location.hash === "#neu" || (r && location.hash.startsWith("#bearbeiten/"));
+  if (vonListe && (r || bearbeiten)) scrollPos = scrollY;
+  $("uebersicht").hidden = !!(r || bearbeiten); $("rezept").hidden = !r || bearbeiten; $("editor").hidden = !bearbeiten;
+  document.title = bearbeiten ? "Rezept bearbeiten" : r ? r.titel : favSeite ? "Favoriten" : "Rezepte";
+  if (bearbeiten) { if (!editor || editor.hash !== location.hash) { editorZeigen(location.hash === "#neu" ? null : r); scrollTo(0, 0); } return; }
+  editor = null; $("editor").replaceChildren();
+  if (r) { rezeptZeigen(r); scrollTo(0, 0); $("rezept").querySelector("h1").focus({ preventScroll: true }); }
+  else {
+    const gewechselt = favSeite !== nurFavoriten;
+    if (gewechselt) { nurFavoriten = favSeite; aktiv.clear(); $("suche").value = ""; scrollPos = 0; }
+    uebersicht();
+    if (gewechselt || !vonListe) scrollTo(0, scrollPos);
+  }
+}
+
+/* ---------- Bearbeiten ---------- */
+let editor = null;
+
+// Versteht 250, 1,5, 1/2, 1 1/2, ½ und 2-3. Liefert null, wenn es keine Menge ist.
+function mengeLesen(eingabe) {
+  const bruch = { "¼": "1/4", "½": "1/2", "¾": "3/4", "⅓": "1/3", "⅔": "2/3" };
+  const t = eingabe.trim().replace(/[¼½¾⅓⅔]/g, c => " " + bruch[c]).trim();
+  if (!t) return { menge: null, menge_bis: null };
+  const eine = x => {
+    x = x.trim();
+    let m;
+    if ((m = x.match(/^(?:(\d+)\s+)?(\d+)\s*\/\s*(\d+)$/))) return positiv(+(m[1] || 0) + m[2] / m[3]);
+    if (/^\d{1,3}(\.\d{3})+$/.test(x)) return positiv(+x.replace(/\./g, ""));
+    return /^\d+([.,]\d+)?$/.test(x) ? positiv(+x.replace(",", ".")) : null;
+  };
+  const teile = t.split(/\s*[-–]\s*/).map(eine);
+  if (teile.length > 2 || teile.includes(null)) return null;
+  return { menge: teile[0], menge_bis: teile[1] ?? null };
+}
+const mengeFeld = n => n == null ? "" : n.toLocaleString("de-DE", { maximumFractionDigits: 3, useGrouping: false });
+
+function editorZeigen(r) {
+  const e = editor = { hash: location.hash, geaendert: false };
+  const start = r || { titel: "", kategorien: [], portionen: null, zeit_minuten: null, zutaten: [], schritte: [], notizen: "", foto: null };
+  const merke = () => { e.geaendert = true; };
+  const feld = (titel, eingabe) => el("label", { class: "feld" }, el("span", {}, titel), eingabe);
+  const titel = el("input", { value: start.titel, autocomplete: "off" });
+  const portionen = el("input", { value: mengeFeld(start.portionen), inputmode: "decimal" });
+  const zeitF = el("input", { value: mengeFeld(start.zeit_minuten), inputmode: "numeric" });
+
+  const gewaehlt = new Set(start.kategorien);
+
+  const zeilen = el("div");
+  const knopf = (zeichen, name, fn) => el("button", { type: "button", "aria-label": name, onclick() { fn(); merke(); } }, zeichen);
+  function zeileBauen(z) {
+    const abschnitt = "abschnitt" in z;
+    const k = (platzhalter, wert, klasse, extra = {}) => el("input", { class: klasse, placeholder: platzhalter, "aria-label": platzhalter, value: wert || "", autocomplete: "off", ...extra });
+    const felder = abschnitt ? [k("Abschnitt, z. B. Teig", z.abschnitt, "name")]
+      : [k("Menge", mengeFeld(z.menge) + (z.menge_bis != null ? "-" + mengeFeld(z.menge_bis) : ""), "m"), k("Einheit", z.einheit, "e", { autocapitalize: "off" }), k("Zutat", z.name, "name")];
+    const zeile = el("div", { class: "zeile" + (abschnitt ? " abschnitt" : "") }, ...felder,
+      knopf("↑", "Nach oben", () => zeile.previousElementSibling?.before(zeile)),
+      knopf("✕", "Entfernen", () => zeile.remove()));
+    return zeile;
+  }
+  function neueZeile(z, nach) {
+    const n = zeileBauen(z);
+    nach ? nach.after(n) : zeilen.append(n);
+    n.querySelector("input").focus();
+  }
+  let gruppe = null;
+  start.zutaten.forEach(z => {
+    if (z.gruppe !== gruppe) { gruppe = z.gruppe; zeilen.append(zeileBauen({ abschnitt: gruppe || "" })); }
+    zeilen.append(zeileBauen(z));
+  });
+  if (!start.zutaten.length) zeilen.append(zeileBauen({}));
+  zeilen.addEventListener("keydown", ev => {
+    if (ev.key === "Enter" && ev.target.matches("input")) { ev.preventDefault(); neueZeile({}, ev.target.closest(".zeile")); }
+  });
+
+  const flaeche = (wert, min) => el("textarea", { rows: Math.max(min, Math.min(16, Math.ceil(wert.length / 60) + wert.split("\n").length)) }, wert);
+  const schritte = flaeche(start.schritte.map(t => t.replace(/\s*\n\s*/g, " ")).join("\n"), 5);
+  const notizen = flaeche(start.notizen, 3);
+
+  let blob = start.fotoBlob || null, fotoName = start.foto;
+  const fotoBereich = el("div"), fotoWahl = el("input", { type: "file", accept: "image/*", hidden: true, async onchange() {
+    const d = fotoWahl.files[0]; fotoWahl.value = "";
+    if (!d) return;
+    try { blob = await verkleinern(d); fotoName = d.name; merke(); fotoZeigen(); }
+    catch { meldung("Foto nicht lesbar", "Bitte ein JPG- oder PNG-Bild wählen."); }
+  } });
+  function fotoZeigen() {
+    const url = blob && URL.createObjectURL(blob);
+    fotoBereich.replaceChildren(...[
+      url && el("img", { src: url, alt: "Foto zum Rezept", onload: () => URL.revokeObjectURL(url) }),
+      el("div", { class: "knoepfe" },
+        el("button", { type: "button", onclick: () => fotoWahl.click() }, blob ? "Foto ersetzen" : "Foto hinzufügen"),
+        blob && el("button", { type: "button", onclick() { blob = null; fotoName = null; merke(); fotoZeigen(); } }, "Foto entfernen"))].filter(Boolean));
+  }
+  fotoZeigen();
+
+  const fehlerText = el("p", { class: "fehler", role: "alert" });
+  async function speichern() {
+    $("editor").querySelectorAll("[aria-invalid]").forEach(x => x.removeAttribute("aria-invalid"));
+    const fehler = [], falsch = (f, t) => { f.setAttribute("aria-invalid", "true"); fehler.push([f, t]); };
+    if (!titel.value.trim()) falsch(titel, "Der Titel fehlt.");
+    const zahlFeld = (f, t) => {
+      const m = mengeLesen(f.value);
+      if (!m || m.menge_bis != null) { falsch(f, t); return null; }
+      return m.menge;
+    };
+    const p = zahlFeld(portionen, "Portionen müssen eine Zahl sein."), zt = zahlFeld(zeitF, "Die Zeit muss eine Zahl in Minuten sein.");
+    const zutaten = [];
+    let g = null;
+    for (const z of zeilen.children) {
+      const name = z.querySelector(".name"), n = name.value.trim();
+      if (z.classList.contains("abschnitt")) { g = n || null; continue; }
+      const mf = z.querySelector(".m"), einheit = z.querySelector(".e").value.trim();
+      if (!n && !mf.value.trim() && !einheit) continue;
+      if (!n) falsch(name, "Bei einer Zutat fehlt der Name.");
+      const m = mengeLesen(mf.value);
+      if (!m) falsch(mf, "Diese Menge ist keine Zahl. Möglich sind z. B. 250, 1,5, 1/2 oder 2-3.");
+      else zutaten.push({ gruppe: g, ...m, einheit: einheit || null, name: n });
+    }
+    if (!fehler.length && !zutaten.length) {
+      if (!zeilen.children.length) zeilen.append(zeileBauen({}));
+      falsch(zeilen.querySelector(".name"), "Mindestens eine Zutat fehlt.");
+    }
+    fehlerText.textContent = [...new Set(fehler.map(f => f[1]))].join(" ");
+    if (fehler.length) return fehler[0][0].focus();
+    const neu = { id: r ? r.id : zufallsId(), geaendert: Date.now(), titel: titel.value.trim(), kategorien: kategorienZuordnen([...gewaehlt]).kategorien,
+      portionen: p, zeit_minuten: zt, zutaten, schritte: schritte.value.split("\n").map(t => t.trim()).filter(Boolean),
+      notizen: notizen.value.trim(), foto: fotoName };
+    if (r) { neu.favorit = r.favorit; neu.favorit_geaendert = r.favorit_geaendert; }
+    if (blob) neu.fotoBlob = blob;
+    try { await dbSpeichern([neu], false); }
+    catch { return meldung("Nicht gespeichert", "Das Rezept konnte nicht gespeichert werden. Deine Eingaben sind noch da."); }
+    // Haken hängen an der Reihenfolge der Zutaten und passen nach Änderungen nicht mehr.
+    if (r && JSON.stringify([r.zutaten, r.portionen]) !== JSON.stringify([zutaten, p])) stand.loeschen(r.id);
+    navigator.storage?.persist?.().catch(() => {});
+    fertig("#/" + encodeURIComponent(neu.id));
+  }
+  function fertig(hash) { editor = null; history.replaceState(null, "", hash || location.pathname + location.search); return laden(); }
+  const loeschen = () => dialog("„" + r.titel + "“ löschen?", [el("p", {}, "Das lässt sich nicht rückgängig machen.")], [["Abbrechen", null, true], ["Löschen", async () => {
+    try { await dbLoeschen(r.id); stand.loeschen(r.id); await fertig(listenHash()); }
+    catch { meldung("Nicht gelöscht", "Das Rezept konnte nicht gelöscht werden."); }
+  }]]);
+
+  const form = $("editor");
+  form.oninput = merke;
+  form.onsubmit = ev => { ev.preventDefault(); speichern(); };
+  form.replaceChildren(
+    el("h1", {}, r ? "Rezept bearbeiten" : "Neues Rezept"),
+    feld("Titel", titel),
+    el("div", { class: "zwei" }, feld("Portionen", portionen), feld("Zeit in Minuten", zeitF)),
+    el("h2", {}, "Kategorien"),
+    el("div", { class: "chips" }, ...KATEGORIEN.map(k => {
+      const b = el("button", { type: "button", "aria-pressed": String(gewaehlt.has(k)), onclick() {
+        gewaehlt.has(k) ? gewaehlt.delete(k) : gewaehlt.add(k); b.setAttribute("aria-pressed", String(gewaehlt.has(k))); merke();
+      } }, k);
+      return b;
+    })),
+    el("h2", {}, "Zutaten"), zeilen,
+    el("div", { class: "knoepfe" },
+      el("button", { type: "button", onclick: () => neueZeile({}) }, "+ Zutat"),
+      el("button", { type: "button", onclick: () => neueZeile({ abschnitt: "" }) }, "+ Abschnitt")),
+    el("h2", {}, "Zubereitung"), feld("Ein Schritt pro Zeile", schritte),
+    el("h2", {}, "Notizen"), notizen,
+    el("h2", {}, "Foto"), fotoBereich, fotoWahl,
+    el("div", { class: "fuss" }, fehlerText,
+      el("button", { class: "haupt", type: "submit" }, "Speichern"),
+      el("button", { type: "button", onclick: () => { location.hash = r ? "#/" + encodeURIComponent(r.id) : listenHash(); } }, "Abbrechen"),
+      r && el("button", { type: "button", class: "weg", onclick: loeschen }, "Löschen")));
+  notizen.setAttribute("aria-label", "Notizen");
+  if (!r) titel.focus();
+}
+addEventListener("beforeunload", ev => { if (editor?.geaendert) ev.preventDefault(); });
+
+/* ---------- Import ---------- */
+const text = v => typeof v === "string" ? v.trim() : "";
+const positiv = v => typeof v === "number" && isFinite(v) && v > 0 ? v : null;
+
+function pruefen(x) {
+  const f = [];
+  if (!x || typeof x !== "object") return { fehler: ["kein Rezept-Objekt"] };
+  if (!text(x.titel)) f.push("Titel fehlt");
+  if (!Array.isArray(x.zutaten) || !x.zutaten.length) f.push("Zutaten fehlen");
+  else x.zutaten.forEach((z, i) => {
+    if (!z || !text(z.name)) f.push("Zutat " + (i + 1) + " hat keinen Namen");
+    else for (const k of ["menge", "menge_bis"])
+      if (z[k] != null && positiv(z[k]) == null) f.push("Menge bei „" + z.name + "“ ist keine Zahl");
+  });
+  if (!Array.isArray(x.schritte) || x.schritte.some(s => typeof s !== "string")) f.push("Schritte fehlen oder sind kein Text");
+  for (const k of ["portionen", "zeit_minuten"]) if (x[k] != null && positiv(x[k]) == null) f.push(k + " ist keine Zahl");
+  if (x.kategorien != null && !Array.isArray(x.kategorien)) f.push("Kategorien sind keine Liste");
+  if (f.length) return { fehler: f };
+  const { kategorien, unbekannt } = kategorienZuordnen((x.kategorien || []).map(text).filter(Boolean));
+  return { unbekannt, rezept: {
+    favorit: x.favorit === true, favorit_geaendert: positiv(x.favorit_geaendert),
+    id: text(x.id) || null, geaendert: positiv(x.geaendert),
+    titel: text(x.titel),
+    kategorien,
+    portionen: positiv(x.portionen), zeit_minuten: positiv(x.zeit_minuten),
+    zutaten: x.zutaten.map(z => ({ gruppe: text(z.gruppe) || null, menge: positiv(z.menge), menge_bis: positiv(z.menge_bis), einheit: text(z.einheit) || null, name: text(z.name) })),
+    schritte: x.schritte.map(text).filter(Boolean),
+    notizen: text(x.notizen), foto: text(x.foto) || null
+  } };
+}
+
+// Verkleinert Fotos, damit auch einige hundert Rezepte in den Browserspeicher passen.
+async function verkleinern(blob) {
+  const bild = await createImageBitmap(blob);
+  const f = Math.min(1, 1400 / Math.max(bild.width, bild.height));
+  const c = el("canvas"); c.width = Math.round(bild.width * f); c.height = Math.round(bild.height * f);
+  c.getContext("2d").drawImage(bild, 0, 0, c.width, c.height);
+  bild.close();
+  return new Promise((ok, nein) => c.toBlob(b => b ? ok(b) : nein(new Error("Bildfehler")), "image/jpeg", .75));
+}
+function dataUrlZuBlob(u) {
+  const [kopf, daten] = u.split(",", 2), bin = atob(daten);
+  return new Blob([Uint8Array.from(bin, c => c.charCodeAt(0))], { type: kopf.slice(5).split(";")[0] });
+}
+
+function dialog(titel, inhalt, knoepfe) {
+  const d = $("dialog");
+  d.replaceChildren(el("h2", {}, titel), ...inhalt.filter(Boolean),
+    el("div", { class: "knoepfe" }, ...knoepfe.map(([t, fn, haupt]) =>
+      el("button", { class: haupt && "haupt", onclick() { d.close(); fn && fn(); } }, t))));
+  if (!d.open) d.showModal();
+}
+const meldung = (titel, satz) => dialog(titel, [el("p", {}, satz)], [["OK", null, true]]);
+const punkte = (liste, klasse) => el("ul", { class: klasse }, ...liste.slice(0, 30).map(t => el("li", {}, t)),
+  liste.length > 30 && el("li", {}, "und " + (liste.length - 30) + " weitere"));
+
+async function dateienLesen(dateien) {
+  const jsons = dateien.filter(d => /\.json$/i.test(d.name)), probleme = [], neu = [];
+  const bilder = new Map(dateien.filter(d => !/\.json$/i.test(d.name)).map(d => [d.name.toLowerCase(), d]));
+  if (!jsons.length) return dialog("Rezeptdatei fehlt", [el("p", {}, "Wähle die .json-Datei zusammen mit den Fotos aus.")], [["OK", null, true]]);
+  dialog("Dateien werden gelesen …", [], []);
+  for (const j of jsons) {
+    let daten;
+    try { daten = JSON.parse(await j.text()); }
+    catch { probleme.push(j.name + ": kein gültiges JSON, Datei übersprungen"); continue; }
+    if (!Array.isArray(daten)) daten = Array.isArray(daten?.rezepte) ? daten.rezepte : [daten];
+    for (const [i, x] of daten.entries()) {
+      const { rezept, fehler, unbekannt } = pruefen(x);
+      if (fehler) { probleme.push((text(x?.titel) || j.name + ", Eintrag " + (i + 1)) + ": " + fehler.join(", ") + " (übersprungen)"); continue; }
+      if (unbekannt.length) probleme.push(rezept.titel + ": unbekannte Kategorie „" + unbekannt.join(", ") + "“ weggelassen, jetzt unter " + rezept.kategorien.join(", "));
+      const foto = rezept.foto;
+      if (foto) try {
+        if (foto.startsWith("data:image/")) { rezept.fotoBlob = dataUrlZuBlob(foto); rezept.foto = text(x.foto_name) || "foto.jpg"; }
+        else if (bilder.has(foto.toLowerCase())) rezept.fotoBlob = await verkleinern(bilder.get(foto.toLowerCase()));
+        else probleme.push(rezept.titel + ": Foto „" + foto + "“ nicht ausgewählt");
+      } catch { probleme.push(rezept.titel + ": Foto nicht lesbar (HEIC vorher in JPG umwandeln)"); }
+      neu.push(rezept);
+    }
+  }
+  importFragen(neu, probleme);
+}
+
+function importFragen(neu, probleme) {
+  // Sicherungen enthalten IDs. Dateien vom LLM nicht: Dort zählt der Titel,
+  // und gleiche Titel innerhalb einer Datei bleiben getrennte Rezepte.
+  const vergeben = new Set(neu.map(r => r.id).filter(Boolean)), gesehen = new Set();
+  neu.forEach(r => {
+    if (r.id && !gesehen.has(r.id)) { gesehen.add(r.id); r.ausSicherung = true; return; }
+    const treffer = rezepte.find(x => norm(x.titel) === norm(r.titel) && !vergeben.has(x.id));
+    r.id = treffer ? treffer.id : zufallsId();
+    vergeben.add(r.id); gesehen.add(r.id);
+  });
+  const alt = new Map(rezepte.map(r => [r.id, r])), doppelt = [], behalten = [], hinzu = [], nurStern = [];
+  for (const r of neu) {
+    const a = alt.get(r.id), sicherung = r.ausSicherung;
+    delete r.ausSicherung;
+    // Favoriten werden unabhängig vom Inhalt abgeglichen: Der zuletzt gesetzte Stern gilt.
+    const sternNeuer = a && (r.favorit_geaendert || 0) > (a.favorit_geaendert || 0);
+    if (a && sicherung && (a.geaendert || 0) >= (r.geaendert || 0)) {
+      if ((a.geaendert || 0) > (r.geaendert || 0)) behalten.push(r);
+      if (sternNeuer) nurStern.push({ ...a, favorit: r.favorit, favorit_geaendert: r.favorit_geaendert });
+      continue;
+    }
+    r.geaendert ||= Date.now();
+    if (a) doppelt.push(r);
+    hinzu.push(a && !sternNeuer ? { ...r, favorit: a.favorit, favorit_geaendert: a.favorit_geaendert } : r);
+  }
+  neu.forEach(r => { r.geaendert ||= Date.now(); });
+  const hinweise = probleme.length ? [el("p", { class: "fehler" }, "Bitte prüfen:"), punkte(probleme, "fehler")] : [];
+  if (!neu.length) return dialog("Nichts zu importieren", hinweise, [["OK", null, true]]);
+  const start = ersetzen => async () => {
+    try {
+      const weg = ersetzen ? rezepte : doppelt;
+      await dbSpeichern(ersetzen ? neu : [...hinzu, ...nurStern], ersetzen);
+      weg.forEach(r => stand.loeschen(r.id));
+      navigator.storage?.persist?.().catch(() => {});
+      await laden();
+    } catch (e) {
+      dialog("Import fehlgeschlagen", [el("p", {}, e?.name === "QuotaExceededError" ? "Der Speicher reicht nicht aus." : "Die Rezepte konnten nicht gespeichert werden."), el("p", {}, "Deine bisherigen Rezepte sind unverändert.")], [["OK", null, true]]);
+    }
+  };
+  if (!rezepte.length && !probleme.length) { $("dialog").close(); return start(false)(); }
+  dialog(neu.length + (neu.length === 1 ? " Rezept" : " Rezepte") + " in der Auswahl", [
+    ...hinweise,
+    rezepte.length > 0 && el("p", {}, "Hinzufügen: " + (hinzu.length - doppelt.length) + " neu, " + doppelt.length + " überschrieben, " + (neu.length - hinzu.length) + " bleiben, wie sie hier sind."),
+    nurStern.length > 0 && el("p", {}, "Favoriten-Stern wird übernommen bei: " + nurStern.length),
+    doppelt.length > 0 && el("p", {}, "Überschrieben werden:"),
+    doppelt.length > 0 && punkte(doppelt.map(r => r.titel)),
+    behalten.length > 0 && el("p", {}, "Hier neuer als in der Datei, bleiben erhalten:"),
+    behalten.length > 0 && punkte(behalten.map(r => alt.get(r.id).titel)),
+    rezepte.length > 0 && el("p", {}, "„Alles ersetzen“ löscht vorher alle " + rezepte.length + " vorhandenen Rezepte, auch neuere Änderungen.")
+  ], [["Hinzufügen", start(false), true], ...(rezepte.length ? [["Alles ersetzen", start(true)]] : []), ["Abbrechen"]]);
+}
+
+function beispieleLaden() {
+  importFragen(JSON.parse($("beispiele").textContent).map(x => pruefen(x).rezept), []);
+}
+
+/* ---------- Sicherung: eine Datei inklusive Fotos ---------- */
+const blobZuDataUrl = b => new Promise((ok, nein) => {
+  const l = new FileReader(); l.onload = () => ok(l.result); l.onerror = () => nein(l.error); l.readAsDataURL(b);
+});
+async function sichern() {
+  try {
+    const teile = ["[\n"];
+    for (const [i, r] of rezepte.entries()) {
+      const { fotoBlob, ...rest } = r;
+      if (fotoBlob) { rest.foto_name = rest.foto; rest.foto = await blobZuDataUrl(fotoBlob); }
+      teile.push((i ? ",\n" : "") + JSON.stringify(rest));
+    }
+    teile.push("\n]\n");
+    const url = URL.createObjectURL(new Blob(teile, { type: "application/json" }));
+    const a = el("a", { href: url, download: "rezepte-" + new Date().toISOString().slice(0, 10) + ".json" });
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 60000);
+  } catch { dialog("Sicherung fehlgeschlagen", [el("p", {}, "Die Datei konnte nicht erstellt werden.")], [["OK", null, true]]); }
+}
+
+/* ---------- Start ---------- */
+async function laden() {
+  rezepte = (await dbAlle()).map(r => ({ ...r, kategorien: kategorienZuordnen(r.kategorien).kategorien }))
+    .sort((a, b) => a.titel.localeCompare(b.titel, "de"));
+  route();
+}
+$("suche").addEventListener("input", trefferZeigen);
+$("b-import").addEventListener("click", () => $("datei").click());
+$("b-neu").addEventListener("click", () => { location.hash = "#neu"; });
+$("b-export").addEventListener("click", sichern);
+$("datei").addEventListener("change", e => { const d = [...e.target.files]; e.target.value = ""; if (d.length) dateienLesen(d); });
+addEventListener("hashchange", route);
+dbOeffnen().then(d => { db = d; return laden(); }).catch(() =>
+  dialog("Speicher nicht verfügbar", [el("p", {}, "Dieser Browser lässt keine lokale Datenbank zu. Das passiert zum Beispiel im privaten Modus.")], [["OK", null, true]]));
+if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
+</script>
+</body>
+</html>

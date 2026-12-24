@@ -1,0 +1,33 @@
+Lies die Rezepte auf den angehängten Fotos ab und gib sie als JSON-Datei aus: eine Liste mit einem Objekt pro Rezept.
+
+Format:
+[
+  {
+    "titel": "Apfelstreuselkuchen",
+    "kategorien": ["Kuchen"],
+    "portionen": 12,
+    "zeit_minuten": 80,
+    "zutaten": [
+      { "gruppe": "Boden", "menge": 200, "einheit": "g", "name": "Mehl" },
+      { "gruppe": "Belag", "menge": 4, "menge_bis": 5, "einheit": null, "name": "Äpfel" },
+      { "gruppe": null, "menge": null, "einheit": null, "name": "Butter für die Form" }
+    ],
+    "schritte": ["Erster Schritt.", "Zweiter Schritt."],
+    "notizen": "",
+    "foto": "IMG_0001.jpg"
+  }
+]
+
+Regeln:
+- Nichts erfinden und nichts ergänzen. Was nicht auf dem Foto steht, bleibt null oder leer. Das gilt auch für Portionen und Zeit.
+- Unleserliches im Text mit [?] markieren. Ist eine Menge unleserlich, "menge" auf null setzen und "[?]" hinter den Namen der Zutat schreiben.
+- "menge" und "menge_bis" sind Zahlen, keine Texte: 0.5 statt "1/2". "menge_bis" nur bei Angaben wie "4-5".
+- Einheiten einheitlich: g, kg, ml, l, TL, EL, Prise, Päckchen, Bund, Dose. Bei Stückzahlen null.
+- "gruppe" nur, wenn das Rezept Abschnitte hat, zum Beispiel Teig und Belag.
+- "zeit_minuten" ist die Gesamtzeit in Minuten.
+- Die Zubereitung in einzelne Schritte teilen, Wortlaut möglichst beibehalten.
+- Randbemerkungen, Quellen und Namen kommen in "notizen".
+- "foto" ist der genaue Dateiname des Fotos. Geht ein Rezept über mehrere Fotos, das erste angeben.
+- Nur diese Kategorien verwenden: Fleisch, Vegetarisch, Fisch, Spargel, Salate, Plätzchen, Kuchen, Nachtisch, Soßen/Dips, Sonstiges. Mehrere sind möglich. Passt keine, "Sonstiges" verwenden.
+
+Nenne nach der Datei alle Stellen mit [?], damit ich sie prüfen kann.
