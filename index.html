@@ -33,7 +33,14 @@ button.text{border-color:transparent;background:none;color:var(--akzent);padding
 :focus-visible{outline:3px solid var(--akzent);outline-offset:2px}
 .kopf{display:flex;flex-wrap:wrap;gap:8px;align-items:center;margin-bottom:16px}
 .kopf h1{font-size:1.75rem;margin-right:auto}
-#suche{width:100%;min-height:48px;padding:8px 14px;border:1px solid var(--linie);border-radius:8px;background:var(--flaeche)}
+.suchzeile{display:flex;gap:8px}
+#b-filter{position:relative;flex:none;width:48px;min-height:48px;padding:0;display:grid;place-items:center}
+#b-filter svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round}
+#b-filter.aktiv{border-color:var(--akzent);color:var(--akzent);background:var(--akzent-hell)}
+#filter-zahl{position:absolute;top:-7px;right:-7px;min-width:22px;height:22px;padding:0 6px;border-radius:11px;background:var(--akzent);color:var(--auf-akzent);font-size:.8125rem;font-weight:700;line-height:22px;text-align:center}
+.ergebnis{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:0 12px;min-height:44px;margin-top:8px}
+.ergebnis .text{margin-inline:-8px}
+#suche{width:100%;min-width:0;min-height:48px;padding:8px 14px;border:1px solid var(--linie);border-radius:8px;background:var(--flaeche)}
 .chips{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 20px}
 .chips button{padding:6px 14px}
 .chips button[aria-pressed=true]{background:var(--akzent);border-color:var(--akzent);color:var(--auf-akzent)}
@@ -78,6 +85,12 @@ details{margin-top:20px}
 summary{cursor:pointer;min-height:44px;padding:10px 0;color:var(--akzent)}
 details img{display:block;max-width:100%;border-radius:8px}
 dialog{width:min(92vw,520px);max-height:85vh;overflow:auto;border:1px solid var(--linie);border-radius:12px;background:var(--flaeche);color:var(--text);padding:20px}
+#filter{padding:0}
+#filter>*{margin-inline:20px}
+#filter h2{margin-top:20px}
+#filter .chips{margin:16px 20px 0}
+#filter .knoepfe{margin:20px}
+button:disabled{opacity:.5;cursor:default}
 dialog::backdrop{background:rgb(0 0 0/.5)}
 dialog h2{font-size:1.25rem}
 dialog ul{padding-left:20px}
@@ -122,9 +135,14 @@ textarea{resize:vertical;line-height:1.5}
         <a href="#" id="r-alle">Alle Rezepte</a>
         <a href="#favoriten" id="r-fav">Favoriten</a>
       </nav>
-      <input id="suche" type="search" placeholder="Titel oder Zutat suchen" aria-label="Titel oder Zutat suchen">
-      <div class="chips" id="chips" role="group" aria-label="Nach Kategorie filtern"></div>
-      <div class="anzahl" id="anzahl" aria-live="polite"></div>
+      <div class="suchzeile">
+        <input id="suche" type="search" placeholder="Titel oder Zutat suchen" aria-label="Titel oder Zutat suchen">
+        <button id="b-filter" aria-haspopup="dialog" aria-label="Filter">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.600"/><circle cx="8" cy="17" r="2.600"/></svg>
+          <span id="filter-zahl" hidden></span>
+        </button>
+      </div>
+      <div class="ergebnis"><div class="anzahl" id="anzahl" aria-live="polite"></div><button id="b-filter-weg" class="text" hidden>Filter löschen</button></div>
     </div>
     <ul class="liste" id="liste"></ul>
     <div class="leer" id="leer" hidden></div>
@@ -133,6 +151,11 @@ textarea{resize:vertical;line-height:1.5}
   <form id="editor" novalidate hidden></form>
 </main>
 <input type="file" id="datei" multiple accept=".json,application/json,image/*" hidden>
+<dialog id="filter" aria-labelledby="filter-titel">
+  <h2 id="filter-titel">Nach Kategorie filtern</h2>
+  <div class="chips" id="chips" role="group" aria-labelledby="filter-titel"></div>
+  <div class="knoepfe"><button id="b-filter-fertig" class="haupt"></button><button id="b-filter-leer">Zurücksetzen</button></div>
+</dialog>
 <dialog id="dialog"></dialog>
 
 <script type="application/json" id="beispiele">
@@ -169,32 +192,68 @@ function el(tag, attr = {}, ...kinder) {
 
 /* ---------- Datenbank (IndexedDB) ---------- */
 let db;
+// Fotos liegen getrennt von den Rezepten und als ArrayBuffer: Safari macht gespeicherte
+// Blobs ungültig, sobald der Datensatz überschrieben wird. Danach schlug jedes weitere Speichern fehl.
 const dbOeffnen = () => new Promise((ok, fehler) => {
-  const r = indexedDB.open("rezepte", 1);
-  r.onupgradeneeded = () => r.result.createObjectStore("rezepte", { keyPath: "id" });
+  const r = indexedDB.open("rezepte", 2);
+  r.onupgradeneeded = () => {
+    for (const name of ["rezepte", "fotos"])
+      if (!r.result.objectStoreNames.contains(name)) r.result.createObjectStore(name, { keyPath: "id" });
+  };
+  r.onblocked = () => dialog("Bitte andere Fenster schließen", [el("p", {}, "Die App ist noch in einem anderen Fenster oder Tab offen. Schließe es, dann geht es hier weiter.")], []);
+  r.onsuccess = () => { r.result.onversionchange = () => r.result.close(); $("dialog").close(); ok(r.result); };
+  r.onerror = () => fehler(r.error);
+});
+const dbHolen = (speicher, id) => new Promise((ok, fehler) => {
+  const s = db.transaction(speicher).objectStore(speicher), r = id === undefined ? s.getAll() : s.get(id);
   r.onsuccess = () => ok(r.result);
   r.onerror = () => fehler(r.error);
 });
-const dbAlle = () => new Promise((ok, fehler) => {
-  const r = db.transaction("rezepte").objectStore("rezepte").getAll();
-  r.onsuccess = () => ok(r.result);
-  r.onerror = () => fehler(r.error);
-});
+async function dbFoto(id) {
+  const f = await dbHolen("fotos", id);
+  return f ? new Blob([f.daten], { type: f.typ }) : null;
+}
+function dbSchreiben(aendern) {
+  return new Promise((ok, fehler) => {
+    const t = db.transaction(["rezepte", "fotos"], "readwrite");
+    t.oncomplete = () => ok();
+    t.onerror = t.onabort = () => fehler(t.error);
+    aendern(t.objectStore("rezepte"), t.objectStore("fotos"));
+  });
+}
 // Eine Transaktion: Schlägt etwas fehl, bleibt der alte Stand erhalten.
-const dbSpeichern = (liste, ersetzen) => new Promise((ok, fehler) => {
-  const t = db.transaction("rezepte", "readwrite"), s = t.objectStore("rezepte");
-  if (ersetzen) s.clear();
-  liste.forEach(r => s.put(r));
-  t.oncomplete = () => ok();
-  t.onerror = t.onabort = () => fehler(t.error);
-});
+// fotoBlob = neues Foto, hatFoto ohne fotoBlob = vorhandenes behalten, beides nicht = kein Foto.
+async function dbSpeichern(liste, ersetzen) {
+  const eintraege = [];
+  for (const { fotoBlob, ...rezept } of liste) {
+    if (fotoBlob) rezept.hatFoto = true;
+    eintraege.push([rezept, fotoBlob && { id: rezept.id, typ: fotoBlob.type || "image/jpeg", daten: await fotoBlob.arrayBuffer() }]);
+  }
+  return dbSchreiben((rezepte, fotos) => {
+    if (ersetzen) { rezepte.clear(); fotos.clear(); }
+    for (const [rezept, foto] of eintraege) {
+      rezepte.put(rezept);
+      if (foto) fotos.put(foto); else if (!rezept.hatFoto) fotos.delete(rezept.id);
+    }
+  });
+}
+const dbLoeschen = id => dbSchreiben((rezepte, fotos) => { rezepte.delete(id); fotos.delete(id); });
 
-const dbLoeschen = id => new Promise((ok, fehler) => {
-  const t = db.transaction("rezepte", "readwrite");
-  t.objectStore("rezepte").delete(id);
-  t.oncomplete = () => ok();
-  t.onerror = t.onabort = () => fehler(t.error);
-});
+// Einmalige Umstellung alter Daten, Rezept für Rezept: Ein Abbruch schadet nicht, der Rest folgt beim nächsten Start.
+async function dbUmstellen() {
+  const alt = (await dbHolen("rezepte")).filter(r => "fotoBlob" in r);
+  if (!alt.length) return;
+  dialog("App wird aktualisiert", [el("p", {}, "Deine Rezepte werden auf die neue Version umgestellt. Bitte kurz warten.")], []);
+  let fehlend = 0;
+  for (const { fotoBlob, ...rezept } of alt) {
+    let foto = null;
+    if (fotoBlob) try { foto = { id: rezept.id, typ: fotoBlob.type || "image/jpeg", daten: await fotoBlob.arrayBuffer() }; } catch { fehlend++; }
+    rezept.hatFoto = !!foto;
+    await dbSchreiben((rezepte, fotos) => { rezepte.put(rezept); if (foto) fotos.put(foto); });
+  }
+  $("dialog").close();
+  if (fehlend) meldung("Einige Fotos fehlen", "Bei " + fehlend + (fehlend === 1 ? " Rezept" : " Rezepten") + " war das Originalfoto nicht mehr lesbar. Importiere deine Rezeptdatei noch einmal mit „Hinzufügen“, dann werden die Fotos ergänzt.");
+}
 const zufallsId = () => "r-" + Array.from(crypto.getRandomValues(new Uint8Array(9)), b => b.toString(16).padStart(2, "0")).join("");
 
 /* ---------- Haken und Portionen je Rezept ---------- */
@@ -269,7 +328,14 @@ function trefferZeigen() {
     const text = norm(r.titel + " " + r.zutaten.map(z => z.name).join(" "));
     return worte.every(w => text.includes(w)) && [...aktiv].every(k => r.kategorien.includes(k));
   });
-  $("anzahl").textContent = treffer.length + (treffer.length === 1 ? " Rezept" : " Rezepte");
+  const anzahl = treffer.length + (treffer.length === 1 ? " Rezept" : " Rezepte");
+  $("anzahl").textContent = anzahl + (aktiv.size ? " in " + KATEGORIEN.filter(k => aktiv.has(k)).join(" + ") : "");
+  $("b-filter-fertig").textContent = treffer.length ? anzahl + " anzeigen" : "Kein Rezept passt";
+  $("filter-zahl").textContent = aktiv.size;
+  $("filter-zahl").hidden = $("b-filter-weg").hidden = !aktiv.size;
+  $("b-filter-leer").disabled = !aktiv.size;
+  $("b-filter").classList.toggle("aktiv", aktiv.size > 0);
+  $("b-filter").setAttribute("aria-label", aktiv.size ? "Filter, " + aktiv.size + " aktiv" : "Filter");
   $("liste").replaceChildren(...treffer.map(r => el("li", {}, el("a", { href: "#/" + encodeURIComponent(r.id) },
     el("h2", {}, r.titel),
     el("p", {}, [r.zeit_minuten && zeit(r.zeit_minuten), ...r.kategorien].filter(Boolean).join(" · "))),
@@ -343,7 +409,15 @@ function rezeptZeigen(r) {
   function aendern(d) { portionen = Math.max(1, portionen + d); mengenSetzen(); merken(); }
   mengenSetzen();
 
-  if (r.fotoBlob) fotoUrl = URL.createObjectURL(r.fotoBlob);
+  const fotoFeld = r.hatFoto && el("details", { async ontoggle() {
+    if (!fotoFeld.open || fotoFeld.dataset.da) return;
+    fotoFeld.dataset.da = "1";
+    const blob = await dbFoto(r.id).catch(() => null);
+    if (!fotoFeld.isConnected) return;
+    if (!blob) return fotoFeld.append(el("p", { class: "fehler" }, "Das Foto konnte nicht geladen werden."));
+    if (fotoUrl) URL.revokeObjectURL(fotoUrl);
+    fotoFeld.append(el("img", { src: fotoUrl = URL.createObjectURL(blob), alt: "Originalfoto: " + r.titel }));
+  } }, el("summary", {}, "Originalfoto anzeigen"));
   $("rezept").replaceChildren(
     el("div", { class: "leiste" },
       el("button", { class: "text", onclick: () => { location.hash = listenHash(); } }, nurFavoriten ? "‹ Favoriten" : "‹ Alle Rezepte"),
@@ -358,7 +432,7 @@ function rezeptZeigen(r) {
       el("section", {}, el("h2", {}, "Zubereitung"),
         el("ol", { class: "schritte" }, ...r.schritte.map(t => el("li", {}, el("span", {}, t)))),
         r.notizen && el("div", { class: "notiz" }, el("strong", {}, "Notizen"), el("p", {}, r.notizen)),
-        fotoUrl && el("details", {}, el("summary", {}, "Originalfoto anzeigen"), el("img", { src: fotoUrl, alt: "Originalfoto: " + r.titel })))));
+        fotoFeld)));
 }
 
 function route() {
@@ -451,20 +525,22 @@ function editorZeigen(r) {
   const schritte = flaeche(start.schritte.map(t => t.replace(/\s*\n\s*/g, " ")).join("\n"), 5);
   const notizen = flaeche(start.notizen, 3);
 
-  let blob = start.fotoBlob || null, fotoName = start.foto;
+  let blob = null, hatFoto = !!start.hatFoto, fotoName = start.foto;
   const fotoBereich = el("div"), fotoWahl = el("input", { type: "file", accept: "image/*", hidden: true, async onchange() {
     const d = fotoWahl.files[0]; fotoWahl.value = "";
     if (!d) return;
-    try { blob = await verkleinern(d); fotoName = d.name; merke(); fotoZeigen(); }
+    try { blob = await verkleinern(d); hatFoto = true; fotoName = d.name; merke(); fotoZeigen(); }
     catch { meldung("Foto nicht lesbar", "Bitte ein JPG- oder PNG-Bild wählen."); }
   } });
-  function fotoZeigen() {
-    const url = blob && URL.createObjectURL(blob);
-    fotoBereich.replaceChildren(...[
-      url && el("img", { src: url, alt: "Foto zum Rezept", onload: () => URL.revokeObjectURL(url) }),
-      el("div", { class: "knoepfe" },
-        el("button", { type: "button", onclick: () => fotoWahl.click() }, blob ? "Foto ersetzen" : "Foto hinzufügen"),
-        blob && el("button", { type: "button", onclick() { blob = null; fotoName = null; merke(); fotoZeigen(); } }, "Foto entfernen"))].filter(Boolean));
+  async function fotoZeigen() {
+    const bild = el("div");
+    fotoBereich.replaceChildren(bild, el("div", { class: "knoepfe" },
+      el("button", { type: "button", onclick: () => fotoWahl.click() }, hatFoto ? "Foto ersetzen" : "Foto hinzufügen"),
+      ...(hatFoto ? [el("button", { type: "button", onclick() { blob = null; hatFoto = false; fotoName = null; merke(); fotoZeigen(); } }, "Foto entfernen")] : [])));
+    const b = blob || (hatFoto && await dbFoto(r.id).catch(() => null));
+    if (!b || !bild.isConnected) return;
+    const url = URL.createObjectURL(b);
+    bild.append(el("img", { src: url, alt: "Foto zum Rezept", onload: () => URL.revokeObjectURL(url) }));
   }
   fotoZeigen();
 
@@ -499,7 +575,7 @@ function editorZeigen(r) {
     if (fehler.length) return fehler[0][0].focus();
     const neu = { id: r ? r.id : zufallsId(), geaendert: Date.now(), titel: titel.value.trim(), kategorien: kategorienZuordnen([...gewaehlt]).kategorien,
       portionen: p, zeit_minuten: zt, zutaten, schritte: schritte.value.split("\n").map(t => t.trim()).filter(Boolean),
-      notizen: notizen.value.trim(), foto: fotoName };
+      notizen: notizen.value.trim(), foto: fotoName, hatFoto };
     if (r) { neu.favorit = r.favorit; neu.favorit_geaendert = r.favorit_geaendert; }
     if (blob) neu.fotoBlob = blob;
     try { await dbSpeichern([neu], false); }
@@ -637,7 +713,7 @@ function importFragen(neu, probleme) {
     r.id = treffer ? treffer.id : zufallsId();
     vergeben.add(r.id); gesehen.add(r.id);
   });
-  const alt = new Map(rezepte.map(r => [r.id, r])), doppelt = [], behalten = [], hinzu = [], nurStern = [];
+  const alt = new Map(rezepte.map(r => [r.id, r])), doppelt = [], behalten = [], hinzu = [], nurStern = [], fotoDazu = [];
   for (const r of neu) {
     const a = alt.get(r.id), sicherung = r.ausSicherung;
     delete r.ausSicherung;
@@ -645,7 +721,10 @@ function importFragen(neu, probleme) {
     const sternNeuer = a && (r.favorit_geaendert || 0) > (a.favorit_geaendert || 0);
     if (a && sicherung && (a.geaendert || 0) >= (r.geaendert || 0)) {
       if ((a.geaendert || 0) > (r.geaendert || 0)) behalten.push(r);
-      if (sternNeuer) nurStern.push({ ...a, favorit: r.favorit, favorit_geaendert: r.favorit_geaendert });
+      const ergaenzt = { ...a };
+      if (sternNeuer) { ergaenzt.favorit = r.favorit; ergaenzt.favorit_geaendert = r.favorit_geaendert; nurStern.push(ergaenzt); }
+      // a.foto ist noch gesetzt, wenn das Foto verloren ging. Bewusst entfernte Fotos bleiben weg.
+      if (r.fotoBlob && a.foto && !a.hatFoto) { ergaenzt.fotoBlob = r.fotoBlob; fotoDazu.push(ergaenzt); }
       continue;
     }
     r.geaendert ||= Date.now();
@@ -658,7 +737,7 @@ function importFragen(neu, probleme) {
   const start = ersetzen => async () => {
     try {
       const weg = ersetzen ? rezepte : doppelt;
-      await dbSpeichern(ersetzen ? neu : [...hinzu, ...nurStern], ersetzen);
+      await dbSpeichern(ersetzen ? neu : [...hinzu, ...new Set([...nurStern, ...fotoDazu])], ersetzen);
       weg.forEach(r => stand.loeschen(r.id));
       navigator.storage?.persist?.().catch(() => {});
       await laden();
@@ -671,6 +750,7 @@ function importFragen(neu, probleme) {
     ...hinweise,
     rezepte.length > 0 && el("p", {}, "Hinzufügen: " + (hinzu.length - doppelt.length) + " neu, " + doppelt.length + " überschrieben, " + (neu.length - hinzu.length) + " bleiben, wie sie hier sind."),
     nurStern.length > 0 && el("p", {}, "Favoriten-Stern wird übernommen bei: " + nurStern.length),
+    fotoDazu.length > 0 && el("p", {}, "Fehlende Fotos werden ergänzt bei: " + fotoDazu.length),
     doppelt.length > 0 && el("p", {}, "Überschrieben werden:"),
     doppelt.length > 0 && punkte(doppelt.map(r => r.titel)),
     behalten.length > 0 && el("p", {}, "Hier neuer als in der Datei, bleiben erhalten:"),
@@ -691,7 +771,7 @@ async function sichern() {
   try {
     const teile = ["[\n"];
     for (const [i, r] of rezepte.entries()) {
-      const { fotoBlob, ...rest } = r;
+      const { hatFoto, ...rest } = r, fotoBlob = hatFoto && await dbFoto(r.id);
       if (fotoBlob) { rest.foto_name = rest.foto; rest.foto = await blobZuDataUrl(fotoBlob); }
       teile.push((i ? ",\n" : "") + JSON.stringify(rest));
     }
@@ -705,17 +785,21 @@ async function sichern() {
 
 /* ---------- Start ---------- */
 async function laden() {
-  rezepte = (await dbAlle()).map(r => ({ ...r, kategorien: kategorienZuordnen(r.kategorien).kategorien }))
+  rezepte = (await dbHolen("rezepte")).map(r => ({ ...r, kategorien: kategorienZuordnen(r.kategorien).kategorien }))
     .sort((a, b) => a.titel.localeCompare(b.titel, "de"));
   route();
 }
 $("suche").addEventListener("input", trefferZeigen);
 $("b-import").addEventListener("click", () => $("datei").click());
+$("b-filter").addEventListener("click", () => $("filter").showModal());
+$("b-filter-fertig").addEventListener("click", () => $("filter").close());
+$("filter").addEventListener("click", e => { if (e.target === $("filter")) $("filter").close(); });
+for (const id of ["b-filter-leer", "b-filter-weg"]) $(id).addEventListener("click", () => { aktiv.clear(); uebersicht(); });
 $("b-neu").addEventListener("click", () => { location.hash = "#neu"; });
 $("b-export").addEventListener("click", sichern);
 $("datei").addEventListener("change", e => { const d = [...e.target.files]; e.target.value = ""; if (d.length) dateienLesen(d); });
 addEventListener("hashchange", route);
-dbOeffnen().then(d => { db = d; return laden(); }).catch(() =>
+dbOeffnen().then(async d => { db = d; await dbUmstellen(); await laden(); }).catch(() =>
   dialog("Speicher nicht verfügbar", [el("p", {}, "Dieser Browser lässt keine lokale Datenbank zu. Das passiert zum Beispiel im privaten Modus.")], [["OK", null, true]]));
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
