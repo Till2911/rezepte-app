@@ -119,6 +119,18 @@ textarea{resize:vertical;line-height:1.5}
 .fuss .fehler{flex-basis:100%;margin:0}
 .fuss .fehler:empty{display:none}
 .fuss .weg{margin-left:auto;color:var(--fehler)}
+#b-einstellungen{position:relative;flex:none;width:44px;padding:0;display:grid;place-items:center}
+#b-einstellungen svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+#b-einstellungen.warnung::after{content:"";position:absolute;top:-4px;right:-4px;width:12px;height:12px;border-radius:50%;background:var(--fehler)}
+#einstellungen{width:min(92vw,360px);padding:0}
+#einstellungen>div{display:grid;gap:12px;padding:20px}
+#einstellungen p{margin:0;color:var(--leise)}
+.schalter{display:flex;justify-content:space-between;align-items:center;gap:12px;min-height:44px;cursor:pointer}
+.schalter input{-webkit-appearance:none;appearance:none;position:relative;flex:none;width:48px;height:28px;margin:0;border-radius:14px;background:var(--linie);cursor:pointer}
+.schalter input::before{content:"";position:absolute;top:3px;left:3px;width:22px;height:22px;border-radius:50%;background:#fff;box-shadow:0 0 2px rgb(0 0 0/.5);transition:transform .15s}
+.schalter input:checked{background:var(--akzent)}
+.schalter input:checked::before{transform:translateX(20px)}
+.schalter input:disabled{opacity:.5;cursor:default}
 </style>
 </head>
 <body>
@@ -127,8 +139,9 @@ textarea{resize:vertical;line-height:1.5}
     <div class="kopf">
       <h1>Rezepte</h1>
       <button id="b-neu" class="haupt">Neues Rezept</button>
-      <button id="b-import">Importieren</button>
-      <button id="b-export">Sichern</button>
+      <button id="b-einstellungen" aria-label="Einstellungen" title="Einstellungen">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M10.3 1.5h3.4l.5 2.7 1.7.7 2.3-1.5 2.4 2.4-1.5 2.3.7 1.7 2.7.5v3.4l-2.7.5-.7 1.7 1.5 2.3-2.4 2.4-2.3-1.5-1.7.7-.5 2.7h-3.4l-.5-2.7-1.7-.7-2.3 1.5-2.4-2.4 1.5-2.3-.7-1.7-2.7-.5v-3.4l2.7-.5.7-1.7-1.5-2.3 2.4-2.4 2.3 1.5 1.7-.7z"/><circle cx="12" cy="12" r="3.2"/></svg>
+      </button>
     </div>
     <div id="werkzeug">
       <nav class="reiter" aria-label="Ansicht">
@@ -156,6 +169,17 @@ textarea{resize:vertical;line-height:1.5}
   <div class="chips" id="chips" role="group" aria-labelledby="filter-titel"></div>
   <div class="knoepfe"><button id="b-filter-fertig" class="haupt"></button><button id="b-filter-leer">Zurücksetzen</button></div>
 </dialog>
+<dialog id="einstellungen" aria-labelledby="einstellungen-titel">
+  <div>
+    <h2 id="einstellungen-titel">Einstellungen</h2>
+    <button id="b-import">Importieren</button>
+    <button id="b-export">Sichern</button>
+    <button id="b-sync">Abgleich</button>
+    <label class="schalter">Bildschirm anlassen <input type="checkbox" role="switch" id="s-wach"></label>
+    <p id="wach-hinweis" role="status" hidden></p>
+    <button class="haupt">Fertig</button>
+  </div>
+</dialog>
 <dialog id="dialog"></dialog>
 
 <script type="application/json" id="beispiele">
@@ -175,6 +199,7 @@ textarea{resize:vertical;line-height:1.5}
 ]
 </script>
 
+<script src="sync.js"></script>
 <script>
 "use strict";
 const $ = id => document.getElementById(id);
@@ -585,9 +610,9 @@ function editorZeigen(r) {
     navigator.storage?.persist?.().catch(() => {});
     fertig("#/" + encodeURIComponent(neu.id));
   }
-  function fertig(hash) { editor = null; history.replaceState(null, "", hash || location.pathname + location.search); return laden(); }
-  const loeschen = () => dialog("„" + r.titel + "“ löschen?", [el("p", {}, "Das lässt sich nicht rückgängig machen.")], [["Abbrechen", null, true], ["Löschen", async () => {
-    try { await dbLoeschen(r.id); stand.loeschen(r.id); await fertig(listenHash()); }
+  function fertig(hash) { editor = null; history.replaceState(null, "", hash || location.pathname + location.search); return laden().then(() => { abgleichen(); }); }
+  const loeschen = () => dialog("„" + r.titel + "“ löschen?", [el("p", {}, lesen("sync", null) ? "Das Rezept wird bei allen in der Familie gelöscht." : "Das lässt sich nicht rückgängig machen.")], [["Abbrechen", null, true], ["Löschen", async () => {
+    try { await dbLoeschen(r.id); loeschungMerken(r.id); stand.loeschen(r.id); await fertig(listenHash()); }
     catch { meldung("Nicht gelöscht", "Das Rezept konnte nicht gelöscht werden."); }
   }]]);
 
@@ -741,6 +766,7 @@ function importFragen(neu, probleme) {
       weg.forEach(r => stand.loeschen(r.id));
       navigator.storage?.persist?.().catch(() => {});
       await laden();
+      abgleichen();
     } catch (e) {
       dialog("Import fehlgeschlagen", [el("p", {}, e?.name === "QuotaExceededError" ? "Der Speicher reicht nicht aus." : "Die Rezepte konnten nicht gespeichert werden."), el("p", {}, "Deine bisherigen Rezepte sind unverändert.")], [["OK", null, true]]);
     }
@@ -799,7 +825,36 @@ $("b-neu").addEventListener("click", () => { location.hash = "#neu"; });
 $("b-export").addEventListener("click", sichern);
 $("datei").addEventListener("change", e => { const d = [...e.target.files]; e.target.value = ""; if (d.length) dateienLesen(d); });
 addEventListener("hashchange", route);
-dbOeffnen().then(async d => { db = d; await dbUmstellen(); await laden(); }).catch(() =>
+$("b-sync").addEventListener("click", syncDialog);
+
+/* ---------- Einstellungen ---------- */
+const menue = $("einstellungen"), wach = $("s-wach");
+$("b-einstellungen").addEventListener("click", () => menue.showModal());
+// Schließt vor der Aktion des angetippten Knopfs, auch bei Tipp daneben.
+menue.addEventListener("click", e => { if (e.target === menue || e.target.closest("button")) menue.close(); }, true);
+
+let sperre = null;
+const wachHinweis = text => { $("wach-hinweis").textContent = text; $("wach-hinweis").hidden = !text; };
+async function wachHalten() {
+  if (!wach.checked) { sperre?.release(); sperre = null; return wachHinweis(""); }
+  if (document.hidden || (sperre && !sperre.released)) return;
+  try {
+    const neu = await navigator.wakeLock.request("screen");
+    if (!wach.checked || (sperre && !sperre.released)) neu.release(); else sperre = neu;
+    wachHinweis("");
+  } catch { wachHinweis("Das Gerät lehnt das gerade ab, zum Beispiel im Stromsparmodus."); }
+}
+if ("wakeLock" in navigator) {
+  wach.checked = localStorage.getItem("wach") === "1";
+  wach.addEventListener("change", () => { localStorage.setItem("wach", wach.checked ? "1" : "0"); wachHalten(); });
+  // Das System hebt die Sperre auf, sobald die App im Hintergrund ist.
+  document.addEventListener("visibilitychange", wachHalten);
+  document.addEventListener("click", wachHalten);
+  wachHalten();
+} else { wach.disabled = true; wachHinweis("Dieser Browser kann den Bildschirm nicht anlassen."); }
+addEventListener("online", () => db && abgleichen());
+document.addEventListener("visibilitychange", () => db && !document.hidden && abgleichen());
+dbOeffnen().then(async d => { db = d; await dbUmstellen(); await laden(); syncAnzeigen(""); abgleichen(); }).catch(() =>
   dialog("Speicher nicht verfügbar", [el("p", {}, "Dieser Browser lässt keine lokale Datenbank zu. Das passiert zum Beispiel im privaten Modus.")], [["OK", null, true]]));
 if ("serviceWorker" in navigator && location.protocol.startsWith("http")) navigator.serviceWorker.register("sw.js").catch(() => {});
 </script>
