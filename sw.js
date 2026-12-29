@@ -1,6 +1,6 @@
 // Macht die App offline nutzbar. Mit Internet wird immer die neueste Version geladen.
 const CACHE = "rezepte-app";
-const DATEIEN = ["./", "index.html", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
+const DATEIEN = ["./", "index.html", "sync.js", "manifest.webmanifest", "icon-180.png", "icon-192.png", "icon-512.png"];
 
 self.addEventListener("install", e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(DATEIEN)).then(() => self.skipWaiting()));
