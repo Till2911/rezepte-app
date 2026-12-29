@@ -1,6 +1,18 @@
 # Rezepte-App
 
-Läuft ohne Server. Alle Rezepte liegen lokal im Browser des jeweiligen Geräts.
+Läuft ohne eigenen Server. Die Rezepte liegen lokal im Browser und können über ein privates GitHub-Repository abgeglichen werden.
+
+„Importieren“, „Sichern“, „Abgleich“ und der Schalter „Bildschirm anlassen“ liegen hinter dem Zahnrad neben „Neues Rezept“.
+
+## Abgleich für die Familie einrichten
+
+1. Vorher auf jedem Gerät „Sichern“.
+2. Auf github.com ein neues **privates** Repository anlegen, z. B. `rezepte-daten`.
+3. Unter Settings > Developer settings > Personal access tokens > Fine-grained tokens einen Token erzeugen: nur dieses Repository, Berechtigung „Contents: Read and write“. Ohne Ablaufdatum ist es bequemer, aber weniger sicher.
+4. Der Zugangscode ist `dein-name/rezepte-daten:TOKEN`. In der App auf „Abgleich“ tippen und einfügen. Auf iPhone/iPad in der installierten App, nicht in Safari.
+5. Erst das Gerät mit der vollständigsten Sammlung verbinden, danach die anderen.
+
+Abgeglichen wird beim Öffnen und nach Speichern, Löschen und Import. Bei gleichzeitigen Änderungen gewinnt die spätere. Löschen gilt für alle, Favoriten bleiben je Gerät. „Alles ersetzen“ löscht nichts bei den anderen. Beim ersten Mal mit vielen Fotos kann GitHub bremsen; dann später erneut abgleichen.
 
 ## Ausprobieren (Windows)
 
@@ -11,7 +23,7 @@ Läuft ohne Server. Alle Rezepte liegen lokal im Browser des jeweiligen Geräts.
 Dafür muss die App einmal unter einer https-Adresse liegen. Beispiel GitHub Pages:
 
 1. Auf github.com ein neues öffentliches Repository anlegen.
-2. `index.html`, `sw.js`, `manifest.webmanifest` und die drei Icons hochladen. **Rezeptdateien nicht hochladen**, sonst sind sie öffentlich.
+2. `index.html`, `sync.js`, `sw.js`, `manifest.webmanifest` und die drei Icons hochladen. **Rezeptdateien nicht hochladen**, sonst sind sie öffentlich.
 3. Unter Settings > Pages den Branch `main` auswählen.
 4. Die angezeigte Adresse auf dem Gerät öffnen:
    - iPad/iPhone (Safari): Teilen > Zum Home-Bildschirm
@@ -30,7 +42,7 @@ Danach funktioniert die App offline.
 
 ## Rezepte ändern
 
-In der App lassen sich Rezepte anlegen, bearbeiten und löschen. Änderungen gelten zunächst nur auf diesem Gerät.
+In der App lassen sich Rezepte anlegen, bearbeiten und löschen. Ohne Abgleich gelten Änderungen nur auf diesem Gerät.
 
 ## Kategorien ändern
 
